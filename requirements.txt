@@ -29,3 +29,6 @@ reportlab>=4.2.0,<5.0
 
 # Reuse a small, verified-TLS PostgreSQL connection pool.
 psycopg_pool>=3.2.0,<4.0
+
+# Customer passkeys: audited WebAuthn ceremony verification, not biometric data storage.
+webauthn==3.0.1
