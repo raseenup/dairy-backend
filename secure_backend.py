@@ -714,12 +714,21 @@ def dispatch(s, request, body=None):
                 'X-OTP-Expires-At': str(ch['expires']),
             })
         u=ch['pending'] or s['users'].get(ch['portal']+':'+ch['email'])
-        return issue_challenge(s,u,ch['purpose'],ch['pending'],ch.get('invitation',''))
+        if ch.get('passkey_credential'):
+            from passkeys import check_otp_binding
+            check_otp_binding(s,ch)
+        result=issue_challenge(s,u,ch['purpose'],ch['pending'],ch.get('invitation',''))
+        if ch.get('passkey_credential'):
+            s['challenges'][result['challenge_id']].update(passkey_credential=ch['passkey_credential'],passkey_version=ch['passkey_version'])
+        return result
     if path=='/auth/verify-otp':
         ch=s['challenges'].get(body.challenge_id)
         if not ch or ch['expires']<=time.time() or ch['attempts']>=5 or ch.get('reset_verified'):
             return JSONResponse({'detail':'Verification expired or locked. Start sign-in again.'},status_code=400)
         check_challenge_portal(request, ch)
+        if ch.get('passkey_credential'):
+            from passkeys import check_otp_binding
+            check_otp_binding(s,ch)
         digest=hmac.new(SECRET.encode(),(body.challenge_id+body.otp).encode(),'sha256').hexdigest()
         ch['attempts']+=1
         if not hmac.compare_digest(digest,ch['code_hash']):
@@ -1468,6 +1477,9 @@ def install(app, legacy):
         configure_first_admin_invitation(s)
     try:os.chmod(DB_PATH,0o600)
     except OSError:pass
+    from passkeys import install_passkeys
+    install_passkeys(app)
+
     from experience import install_experience
     install_experience(app)
     # Authorized, multipart 50MB marketing assets; preserve existing media URLs.
