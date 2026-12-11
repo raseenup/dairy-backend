@@ -1,4 +1,4 @@
-"""Opt-in customer web passkeys. A passkey replaces password entry, never email OTP."""
+"""Customer passkeys with verified direct sessions; password sign-in still requires email OTP."""
 import json
 import os
 import time
@@ -6,6 +6,7 @@ import secrets
 import base64
 import hashlib
 from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import secure_backend as c
 from webauthn import generate_registration_options, generate_authentication_options, verify_registration_response, verify_authentication_response, options_to_json
@@ -27,9 +28,11 @@ def valid_request(request):
     c.require(request.headers.get('origin')==ORIGIN and request.headers.get('x-fmv-portal')=='customer','Use the secure customer website.',403)
     ip=request.client.host if request.client else 'unknown'
     c.rate_limit('passkey:'+ip,30,300)
-def fresh(s,request):
+def fresh(s,request,require_otp=False):
     u,sid=c.actor(s,request,'customer')
     c.require(s['sessions'][sid]['expires']-time.time()>=c.SESSION_SECONDS-300,'Sign in again with email verification before managing passkeys.',403)
+    if require_otp:
+        c.require(s['sessions'][sid].get('auth_method','otp')=='otp','Sign out and sign in with your password and email OTP to enable Face ID.',403)
     return u,sid
 def credentials(s):
     return s.setdefault('customer_passkeys',{})
@@ -55,15 +58,26 @@ def check_otp_binding(s,ch):
 class Finish(BaseModel):
     challenge_id:str=Field(min_length=20,max_length=80)
     credential:dict
+    direct_session:bool=False
+
+class ChangePassword(BaseModel):
+    current_password:str=Field(min_length=1,max_length=128)
+    new_password:str=Field(min_length=10,max_length=128)
 def install_passkeys(app):
     @app.get('/auth/passkey/status')
     def status(request:Request):
         return {'enabled':enabled() and request.headers.get('origin')==ORIGIN and request.headers.get('x-fmv-portal')=='customer'}
+    @app.get('/auth/passkey/account')
+    def account_status(request:Request):
+        valid_request(request)
+        with c.read_transaction(maintain=False) as s:
+            u,_=c.actor(s,request,'customer')
+            return {'active':any(v['owner']==u['id'] and v['version']==u.get('token_version',0) for v in credentials(s).values())}
     @app.post('/auth/passkey/register/options')
     def registration_options(request:Request):
         valid_request(request)
         with c.transaction() as s:
-            u,sid=fresh(s,request)
+            u,sid=fresh(s,request,require_otp=True)
             existing=[v for v in credentials(s).values() if v['owner']==u['id'] and v['version']==u.get('token_version',0)]
             c.require(len(existing)<5,'Remove an old passkey before adding another.',409)
             opts=generate_registration_options(rp_id=RP_ID,rp_name='First Milk Venture',user_id=handle(u),user_name=u['email'],user_display_name=u['full_name'],timeout=60000,
@@ -74,7 +88,7 @@ def install_passkeys(app):
     def registration_finish(request:Request,body:Finish):
         valid_request(request)
         with c.transaction() as s:
-            u,sid=fresh(s,request)
+            u,sid=fresh(s,request,require_otp=True)
             ch=consume(s,body.challenge_id,'register',owner=u['id'],sid=sid,version=u.get('token_version',0))
         # Single-use challenge is committed before checking untrusted credentials.
         try:
@@ -83,7 +97,7 @@ def install_passkeys(app):
             raise HTTPException(400,'Passkey verification failed. Try again.')
         cid=b64(verified.credential_id)
         with c.transaction() as s:
-            u,sid=fresh(s,request)
+            u,sid=fresh(s,request,require_otp=True)
             c.require(u['id']==ch['owner'] and sid==ch['sid'] and u.get('token_version',0)==ch['version'],'Account changed. Try again.',409)
             store=credentials(s)
             c.require(cid not in store,'This passkey is already registered.',409)
@@ -119,6 +133,14 @@ def install_passkeys(app):
             c.require(live and live['approved'] and live['id']==record['owner'] and live.get('token_version',0)==record['version'] and credentials(s).get(cid)==record,'Account changed. Start again.',409)
             credentials(s)[cid]['count']=verified.new_sign_count
             c.audit(s,live['email'],'CUSTOMER_PASSKEY_VERIFIED')
+            if body.direct_session:
+                data=c.session(s,live,browser=True)
+                s['sessions'][data['session_id']]['auth_method']='passkey'
+                token=data.pop('access_token');data.pop('token_type')
+                data.update(message='Device verification successful.',otp_required=False)
+                response=JSONResponse(data)
+                response.set_cookie(c.cookie_name('customer',data['session_id']),token,max_age=c.SESSION_SECONDS,path='/',secure=True,httponly=True,samesite='strict')
+                return response
         # Send email outside the state transaction, then recheck account/credential.
         with c.read_transaction(maintain=False) as snapshot:
             live=snapshot['users'].get('customer:'+user['email'])
@@ -137,7 +159,7 @@ def install_passkeys(app):
     def revoke(request:Request):
         valid_request(request)
         with c.transaction() as s:
-            u,_=fresh(s,request)
+            u,sid=c.actor(s,request,'customer')
             store=credentials(s)
             for key in list(store):
                 if store[key]['owner']==u['id']:del store[key]
@@ -146,5 +168,39 @@ def install_passkeys(app):
             for key in list(s['challenges']):
                 ch=s['challenges'][key]
                 if ch.get('passkey_credential') and ch['email']==u['email'] and ch['portal']=='customer':del s['challenges'][key]
+            for key in list(s['sessions']):
+                other=s['sessions'][key]
+                if key!=sid and other['portal']=='customer' and other['email']==u['email'] and other.get('auth_method')=='passkey':del s['sessions'][key]
             c.audit(s,u['email'],'CUSTOMER_PASSKEYS_REVOKED')
         return {'message':'All account passkeys removed.'}
+
+    @app.post('/auth/password/change')
+    def change_password(request:Request,body:ChangePassword):
+        # This remains available even when passkey enrollment is disabled.
+        with c.read_transaction(maintain=False) as s:
+            u,sid=c.actor(s,request,'customer')
+            owner=u['id'];email=u['email'];previous=u['password_hash'];version=u.get('token_version',0)
+        c.rate_limit('change-password:'+hashlib.sha256(owner.encode()).hexdigest(),5,300)
+        c.require(c.password_ok(body.current_password,previous),'Current password is incorrect.',400)
+        c.valid_password(body.new_password)
+        c.require(not c.password_ok(body.new_password,previous),'Choose a different new password.',400)
+        replacement=c.password_hash(body.new_password)
+        with c.transaction() as s:
+            u,live_sid=c.actor(s,request,'customer')
+            c.require(live_sid==sid and u['id']==owner and u['password_hash']==previous and u.get('token_version',0)==version,'Account changed. Sign in again.',409)
+            u['password_hash']=replacement;u['token_version']=version+1
+            for key in list(s['sessions']):
+                item=s['sessions'][key]
+                if item['portal']=='customer' and item['email']==email:del s['sessions'][key]
+            for key in list(s['challenges']):
+                item=s['challenges'][key]
+                if item['portal']=='customer' and item['email']==email:del s['challenges'][key]
+            for key in list(credentials(s)):
+                if credentials(s)[key]['owner']==owner:del credentials(s)[key]
+            for key in list(challenges(s)):
+                if challenges(s)[key].get('owner')==owner:del challenges(s)[key]
+            c.audit(s,email,'CUSTOMER_PASSWORD_CHANGED')
+        response=JSONResponse({'message':'Password changed. Sign in with your new password and email OTP. Device passkeys were removed.'})
+        if request.headers.get('x-fmv-portal')=='customer':
+            response.delete_cookie(c.cookie_name('customer',sid),path='/',secure=True,httponly=True,samesite='strict')
+        return response

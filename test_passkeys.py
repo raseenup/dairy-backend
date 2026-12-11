@@ -18,7 +18,7 @@ def browser(monkeypatch):
 def client_data(kind,challenge,origin=ORIGIN):
     return json.dumps({'type':kind,'challenge':challenge,'origin':origin,'crossOrigin':False},separators=(',',':')).encode()
 
-def test_passkey_registration_login_requires_otp_and_consumes_challenge(browser):
+def test_passkey_registration_login_verifies_signature_and_creates_cookie_session_without_otp(browser,monkeypatch):
     start=browser.post('/auth/signup',json={'email':'passkey@example.com','phone':'9876543210','password':'CorrectAccountPassword123!','full_name':'Test Buyer','address':'Kochi Kerala','portal':'customer'})
     assert start.status_code==200,start.text
     ch=start.json()['challenge_id'];otp_for(ch)
@@ -44,16 +44,20 @@ def test_passkey_registration_login_requires_otp_and_consumes_challenge(browser)
     ad=rp+b'\x05'+struct.pack('>I',1)
     sig=private.sign(ad+hashlib.sha256(cd).digest(),ec.ECDSA(hashes.SHA256()))
     assertion={'id':b64(cid),'rawId':b64(cid),'type':'public-key','response':{'clientDataJSON':b64(cd),'authenticatorData':b64(ad),'signature':b64(sig),'userHandle':opts['user']['id']}}
-    body={'challenge_id':login.json()['challenge_id'],'credential':assertion}
+    body={'challenge_id':login.json()['challenge_id'],'credential':assertion,'direct_session':True}
+    monkeypatch.setattr(sec,'send_code',lambda *a,**k:pytest.fail('Passkey login must not send OTP'))
     answer=browser.post('/auth/passkey/login/finish',json=body);assert answer.status_code==200,answer.text
-    assert answer.json()['otp_required'] and 'session_id' not in answer.json() and 'access_token' not in answer.json()
+    assert answer.json()['otp_required'] is False and 'session_id' in answer.json() and 'access_token' not in answer.json()
+    assert 'HttpOnly' in answer.headers['set-cookie'] and 'Secure' in answer.headers['set-cookie']
     assert browser.post('/auth/passkey/login/finish',json=body).status_code==400
-    otp=answer.json()['challenge_id'];otp_for(otp)
-    logged=browser.post('/auth/verify-otp',json={'challenge_id':otp,'otp':'123456'});assert logged.status_code==200,logged.text
-    assert logged.json()['user']['email']=='passkey@example.com'
-    auth={'X-FMV-Session':logged.json()['session_id']}
+    assert answer.json()['user']['email']=='passkey@example.com'
+    auth={'X-FMV-Session':answer.json()['session_id']}
+    assert browser.get('/products',headers=auth).status_code==200
+    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':True}
+    assert browser.post('/auth/passkey/register/options',headers=auth).status_code==403
     assert browser.delete('/auth/passkey/all',headers=auth).status_code==200
     with sec.read_transaction(maintain=False) as s:assert not s['customer_passkeys']
+    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':False}
 
 def test_passkey_wrong_origin_and_disabled(browser,monkeypatch):
     assert browser.post('/auth/passkey/register/options').status_code==401
@@ -61,3 +65,27 @@ def test_passkey_wrong_origin_and_disabled(browser,monkeypatch):
     monkeypatch.setenv('FMV_CUSTOMER_PASSKEYS','false')
     assert browser.get('/auth/passkey/status').json()=={'enabled':False}
     assert browser.post('/auth/passkey/login/options').status_code==404
+
+def test_authenticated_password_change_revokes_sessions_and_passkeys(browser):
+    old='CorrectAccountPassword123!'
+    new='DifferentSecurePassword456!'
+    start=browser.post('/auth/signup',json={'email':'change@example.com','phone':'9876543210','password':old,'full_name':'Test Buyer','address':'Kochi Kerala','portal':'customer'})
+    assert start.status_code==200,start.text
+    ch=start.json()['challenge_id'];otp_for(ch)
+    login=browser.post('/auth/verify-otp',json={'challenge_id':ch,'otp':'123456'})
+    assert login.status_code==200,login.text
+    auth={'X-FMV-Session':login.json()['session_id']}
+    data={'current_password':old,'new_password':new}
+    assert browser.post('/auth/password/change',json=data).status_code==401
+    assert browser.post('/auth/password/change',headers=auth,json={**data,'current_password':'wrong'}).status_code==400
+    assert browser.post('/auth/password/change',headers=auth,json={**data,'new_password':old}).status_code==400
+    with sec.transaction() as s:
+        u=s['users']['customer:change@example.com']
+        s.setdefault('customer_passkeys',{})['test']={'owner':u['id'],'version':0}
+    changed=browser.post('/auth/password/change',headers=auth,json=data)
+    assert changed.status_code==200,changed.text
+    assert browser.get('/products',headers=auth).status_code==401
+    with sec.read_transaction(maintain=False) as s:assert not s['customer_passkeys']
+    assert browser.post('/auth/signin',json={'identifier':'change@example.com','password':old,'portal':'customer'}).status_code==401
+    result=browser.post('/auth/signin',json={'identifier':'change@example.com','password':new,'portal':'customer'})
+    assert result.status_code==200 and result.json()['otp_required'] and 'session_id' not in result.json()
