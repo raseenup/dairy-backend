@@ -60,7 +60,7 @@ def scoped_request(request, path):
                            path_params={}, query_params=request.query_params)
 
 
-def sync_status(request:Request):
+def _session_projection(request:Request):
     """Read only this session, user and revision, excluding the full state body."""
     c = core()
     claims = c.session_claims(request)
@@ -78,8 +78,18 @@ def sync_status(request:Request):
             if row:row = (row[0], json.loads(row[1]) if row[1] else None, json.loads(row[2]) if row[2] else None)
     c.require(row, 'Session expired. Sign in again.', 401)
     projected = dict(users={key:row[1]}, sessions={claims['jti']:row[2]})
-    user, _ = c.actor(projected, request)
-    return dict(revision=row[0], portal=user['portal'], server_time=c.now())
+    user, _ = c.actor_from_verified_claims(projected, request, claims)
+    return row[0], user
+
+
+def sync_status(request:Request):
+    revision, user = _session_projection(request)
+    return dict(revision=revision, portal=user['portal'], server_time=core().now())
+
+
+def session_status(request:Request):
+    revision, user = _session_projection(request)
+    return dict(revision=revision, user=core().public_user(user))
 
 
 def finance_overview(state, user, request):
@@ -189,8 +199,9 @@ def install_operations(app):
             ('BYTEA' if c.DATABASE_URL else 'BLOB') + ' NOT NULL)')
     app.version = '10.0.0'
 
-    app.router.routes[:] = [r for r in app.routes if not (getattr(r,'path','') == '/sync'
+    app.router.routes[:] = [r for r in app.routes if not (getattr(r,'path','') in {'/sync', '/auth/session'}
                           and 'GET' in getattr(r,'methods',set()))]
+    app.add_api_route('/auth/session', session_status, methods=['GET'], tags=['Secure Operations'])
     app.add_api_route('/sync', sync_status, methods=['GET'], tags=['Portal synchronization'])
 
     @app.get('/portal/snapshot', tags=['Portal synchronization'])

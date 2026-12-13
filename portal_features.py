@@ -346,11 +346,11 @@ def install_portal_features(app):
 
     @app.get('/customer/payment/upi',tags=['Customer UPI'])
     def get_customer_upi(request:Request):
-        with c.read_transaction() as state:
-            c.actor(state,request,'customer')
+        with c.read_transaction(maintain=False) as state:
+            user,_=c.actor(state,request,'customer')
             return {'settings':upi_view(state),
-                    'transfers':[x for x in state['upi_transfers'].values() if x['owner']==
-                        c.actor(state,request,'customer')[0]['email']]}
+                    'transfers':[x for x in state.get('upi_transfers',{}).values()
+                                 if x.get('owner')==user['email']]}
 
     @app.post('/customer/payment/upi',tags=['Customer UPI'])
     def create_upi_intent(request:Request,body:TransferRequest):

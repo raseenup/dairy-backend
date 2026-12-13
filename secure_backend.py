@@ -40,8 +40,15 @@ DATABASE_URL = os.getenv('DATABASE_URL', '')
 DB_PATH = Path(os.getenv('FMV_DB_PATH', str(ROOT / 'data' / 'firstmilk.sqlite3')))
 
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+def valid_signing_key(value):
+    # Reject entire classes of example keys, including older configuration
+    # templates, without keeping a copy of any retired signing key in source.
+    key = value.strip().casefold()
+    return len(key) >= 32 and not key.startswith(('replace_', 'change_', 'super-secret-', 'your-jwt-secret'))
+
+
 SECRET = os.getenv('JWT_SECRET', '')
-if len(SECRET) < 32 or SECRET.startswith(('REPLACE_', 'CHANGE_')) or SECRET == 'super-secret-jwt-key-firstmilk-2026':
+if not valid_signing_key(SECRET):
     raise RuntimeError('Set JWT_SECRET to a unique random value of at least 32 characters before starting.')
 PRODUCTION = os.getenv('APP_ENV', 'development') == 'production'
 if PRODUCTION and not DATABASE_URL and os.getenv('ALLOW_PRODUCTION_SQLITE') != 'true':
@@ -524,11 +531,15 @@ def session_claims(request):
 
 
 def actor(s, request, portal=None, permission=None):
-    p = session_claims(request)
+    return actor_from_verified_claims(s, request, session_claims(request), portal, permission)
+
+
+def actor_from_verified_claims(s, request, p, portal=None, permission=None):
+    """Validate the live records for claims returned by session_claims on this request."""
     sess=s['sessions'].get(p['jti']); u=s['users'].get(p['portal']+':'+p['sub'])
     require(sess and u and u['approved'] and sess['expires']>time.time() and sess['version']==u.get('token_version',0), 'Session expired. Sign in again.',401)
     require(bool(sess.get('cookie_only')) == ('x-fmv-portal' in request.headers), 'Invalid session transport.', 401)
-    require(u['portal']==sess['portal'] and u['email']==sess['email'],'Invalid session.',401)
+    require(p['portal']==u['portal']==sess['portal'] and p['sub']==u['email']==sess['email'],'Invalid session.',401)
     if portal: require(u['portal']==portal,'This portal requires a different account role.',403)
     if permission:
         perms=PERMISSIONS.get(u['role'],set())
@@ -1297,7 +1308,13 @@ def install(app, legacy):
         response.headers.update({'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'DENY',
             'Permissions-Policy':'camera=(self), geolocation=(self), microphone=(self)',
             'Content-Security-Policy':"default-src 'self'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' "+' '.join(origins)+" https://api.razorpay.com https://cdn.tailwindcss.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; media-src 'self' blob: https://backend.firstmilkventure.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"})
-        if not request.url.path.startswith(('/customer/','/driver-portal/','/admin-portal/','/media/')):response.headers['Cache-Control']='no-store'
+        # /customer/ serves private APIs (including pickup PINs) as well as files.
+        # Only explicitly public media and allowlisted portal files may be cached.
+        public_asset = (request.method in {'GET', 'HEAD'} and response.status_code in {200, 206, 304}
+                        and request.url.path.startswith(('/customer/', '/driver-portal/', '/admin-portal/', '/media/'))
+                        and response.headers.get('Cache-Control', '').startswith('public,'))
+        if not public_asset:
+            response.headers['Cache-Control'] = 'no-store'
         if PRODUCTION:response.headers['Strict-Transport-Security']='max-age=31536000; includeSubDomains'
         return response
 
@@ -1395,7 +1412,7 @@ def install(app, legacy):
             def serve():
                 if not target.is_file():
                     raise HTTPException(404, 'Portal asset not found.')
-                return FileResponse(target)
+                return FileResponse(target, headers={'Cache-Control':'public, max-age=0, must-revalidate'})
             return serve
         app.add_api_route(url+'/',file_handler(ROOT.parent/folder/'index.html'),methods=['GET'],include_in_schema=False)
         for filename in ['index.html','config.js','portal-core.js','portal.css','tailwind.css','design-system.css','portal-theme.css','polish.css','app.js','admin.js','driver.js','experience.js','experience.css','operations.js','operations.css','cash.js','cash.css','workspace.js','workspace.css','workforce.js','workforce.css','orders.js','orders.css']:
