@@ -21,21 +21,52 @@ ALLOWED_HOSTS = frozenset({
     "backend.firstmilkventure.com",
 })
 
-KINDS = (
-    "verification", "welcome", "order_confirmation",
-    "subscription_confirmation", "payment_receipt", "delivery_confirmation",
-    "password_reset", "security_notice", "driver_approval", "support_update",
-    "offer",
-)
-
-_NAVY = "#112F38"
-_EMERALD = "#08784E"
-_GOLD = "#E2B863"
-_CREAM = "#F7F5EC"
-_INK = "#193C36"
-_MUTED = "#536C68"
-_GREEN_TINT = "#E8F4EC"
-_GOLD_TINT = "#FFF3D8"
+# Email clients may strip the stylesheet. Render the brand colours inline,
+# then enhance the spacing and the reading surface where media queries work.
+_MIDNIGHT = "#0B3048"
+_DEEP = "#061B29"
+_PEARL = "#F2F0E9"
+_LIME = "#B9F12F"
+_PAPER = "#FFFEFA"
+_MUTED = "#465E6B"
+_SOFT = "#C2D0D6"
+_LINE = "#BDC5C4"
+_DARK_LINE = "#446073"
+_SURFACE = "#0D293B"
+_WRAP = "overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"
+_TABLE = 'role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"'
+_CUSTOM_CSS = f"""
+:root {{color-scheme:light dark;supported-color-schemes:light dark}}
+body,table,td {{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}}
+table {{mso-table-lspace:0pt;mso-table-rspace:0pt}}
+a[x-apple-data-detectors],.detail-value a {{color:inherit!important;text-decoration:none!important}}
+@media screen and (max-width:620px) {{
+  .outer-pad {{padding:10px 6px!important}}
+  .brand-pad,.content-pad,.footer-pad {{padding:20px 18px!important}}
+  .email-title {{font-size:28px!important;line-height:34px!important}}
+  .summary-pad,.ad-pad {{padding:16px!important}}
+  .brand-icon {{width:52px!important;height:52px!important}}
+  .brand-name {{font-size:22px!important;line-height:26px!important}}
+}}
+@media screen and (max-width:350px) {{
+  .outer-pad {{padding:6px 2px!important}}
+  .content-pad,.brand-pad,.footer-pad {{padding:18px 12px!important}}
+  .summary-pad,.ad-pad {{padding:14px 12px!important}}
+  .brand-name {{font-size:20px!important}}
+  .detail-label,.detail-value {{font-size:14px!important;line-height:21px!important}}
+}}
+"""
+_DARK_CSS = f"""
+@media (prefers-color-scheme:dark) {{
+  .canvas {{background-color:{_DEEP}!important}}
+  .content-pad {{background-color:{_SURFACE}!important}}
+  .ad-pad,.summary-pad {{background-color:{_DEEP}!important}}
+  .heading {{color:{_PEARL}!important}}
+  .secondary {{color:{_SOFT}!important}}
+  .accent {{color:{_LIME}!important}}
+  .rule {{border-color:{_DARK_LINE}!important}}
+}}
+"""
 
 # Subjects deliberately contain no OTPs or caller-supplied header text.
 _COPY = {
@@ -43,16 +74,16 @@ _COPY = {
         "subject": "Your First Milk verification code",
         "eyebrow": "ACCOUNT SECURITY", "title": "A fresh start, securely.",
         "intro": "Use this verification code to continue your First Milk request.",
-        "panel_title": "Your one-time code", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "", "url": None,
+        "panel_title": "Your one-time code",
+        "cta": "", "url": None,
         "preheader": "Your one-time verification code expires in 5 minutes.",
     },
     "welcome": {
         "subject": "Welcome to First Milk",
         "eyebrow": "WELCOME TO FIRST MILK", "title": "Fresh essentials. A lovely new routine.",
         "intro": "Welcome to First Milk. Explore the fresh essentials and delivery options available in your account.",
-        "panel_title": "Your First Milk journey", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "Explore First Milk",
+        "panel_title": "Your First Milk journey",
+        "cta": "Explore First Milk",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Welcome aboard. Your fresh routine starts here.",
     },
@@ -60,8 +91,8 @@ _COPY = {
         "subject": "Your First Milk order is confirmed",
         "eyebrow": "ORDER CONFIRMED", "title": "Fresh plans, confirmed.",
         "intro": "Your order is confirmed. Review the order and delivery details below.",
-        "panel_title": "Order at a glance", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "View your order",
+        "panel_title": "Order at a glance",
+        "cta": "View your order",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Your order confirmation and delivery details are inside.",
     },
@@ -69,8 +100,8 @@ _COPY = {
         "subject": "Your First Milk subscription is confirmed",
         "eyebrow": "SUBSCRIPTION CONFIRMED", "title": "Make freshness a habit.",
         "intro": "Your subscription is confirmed. Here is the delivery schedule recorded for your subscription.",
-        "panel_title": "Your fresh routine", "accent": _GOLD,
-        "tint": _GOLD_TINT, "cta": "Manage your subscription",
+        "panel_title": "Your fresh routine",
+        "cta": "Manage your subscription",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Your recurring delivery details, all in one place.",
     },
@@ -78,17 +109,17 @@ _COPY = {
         "subject": "Your First Milk payment receipt",
         "eyebrow": "PAYMENT RECEIVED", "title": "Payment received. Thank you.",
         "intro": "We have received your payment. Keep the details below for your records.",
-        "panel_title": "Payment summary", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "View your account",
+        "panel_title": "Payment summary",
+        "cta": "View your account",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Your payment summary and reference details are inside.",
     },
     "delivery_confirmation": {
         "subject": "Your First Milk delivery is confirmed",
         "eyebrow": "DELIVERY CONFIRMED", "title": "Freshness has arrived.",
-        "intro": "Your delivery has been marked complete. Review its details below; contact support if anything needs attention.",
-        "panel_title": "Delivery details", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "View your delivery",
+        "intro": "Your delivery has been marked complete. Check the details below and contact support if anything needs attention.",
+        "panel_title": "Delivery details",
+        "cta": "View your delivery",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Your completed delivery details are ready to review.",
     },
@@ -96,16 +127,16 @@ _COPY = {
         "subject": "Your First Milk password reset code",
         "eyebrow": "PASSWORD RESET", "title": "A secure way back in.",
         "intro": "Use this code to continue the password reset you requested.",
-        "panel_title": "Your password reset code", "accent": _GOLD,
-        "tint": _GOLD_TINT, "cta": "", "url": None,
+        "panel_title": "Your password reset code",
+        "cta": "", "url": None,
         "preheader": "Your password reset code expires in 5 minutes.",
     },
     "security_notice": {
         "subject": "A security update for your First Milk account",
         "eyebrow": "ACCOUNT SECURITY", "title": "Your account, kept in view.",
         "intro": "There is a security update for your First Milk account. Review the event details below.",
-        "panel_title": "Security event", "accent": _GOLD,
-        "tint": _GOLD_TINT, "cta": "Review your account",
+        "panel_title": "Security event",
+        "cta": "Review your account",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Please review this update about your First Milk account.",
     },
@@ -113,8 +144,8 @@ _COPY = {
         "subject": "Your First Milk driver account is approved",
         "eyebrow": "DRIVER ACCOUNT APPROVED", "title": "Ready for your next chapter.",
         "intro": "Your driver account has been approved. Sign in to review your profile and available work information.",
-        "panel_title": "Your driver account", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "Open the driver portal",
+        "panel_title": "Your driver account",
+        "cta": "Open the driver portal",
         "url": "https://delivery.firstmilkventure.com/",
         "preheader": "Your driver account is approved. Sign in to continue.",
     },
@@ -122,16 +153,16 @@ _COPY = {
         "subject": "An update on your First Milk support request",
         "eyebrow": "SUPPORT UPDATE", "title": "We are here to help.",
         "intro": "There is an update on your support request. Review the latest information below.",
-        "panel_title": "Your support request", "accent": _EMERALD,
-        "tint": _GREEN_TINT, "cta": "View your support request",
+        "panel_title": "Your support request",
+        "cta": "View your support request",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "The latest information about your support request is inside.",
     },
     "offer": {
         "subject": "A fresh offer from First Milk",
         "eyebrow": "SOMETHING FRESH FOR YOU", "title": "",
-        "intro": "", "panel_title": "Offer details", "accent": _GOLD,
-        "tint": _GOLD_TINT, "cta": "Explore the offer",
+        "intro": "", "panel_title": "Offer details",
+        "cta": "Explore the offer",
         "url": "https://www.firstmilkventure.com/",
         "preheader": "Explore the offer details, eligibility and terms inside.",
     },
@@ -147,9 +178,9 @@ for _kind, _subject, _purpose, _title, _intro, _base in (
     ('subscription_paused','First Milk — subscription paused','Subscription paused','Your deliveries are paused.','Your subscription is paused. Resume it from My Orders when you are ready.','subscription_confirmation'),
     ('subscription_resumed','First Milk — subscription resumed','Subscription resumed','Your fresh routine is back.','Your subscription has resumed. Future deliveries follow the schedule below.','subscription_confirmation'),
     ('subscription_cancelled','First Milk — subscription cancelled','Subscription cancelled','Your subscription is cancelled.','Future deliveries for this subscription have been stopped. Existing orders retain their recorded status.','subscription_confirmation'),
-    ('order_placed','First Milk — order placed','Order placed','Your order is placed.','We have recorded your order. Review the delivery and payment details below.','order_confirmation'),
+    ('order_placed','First Milk — order placed','Order placed','Thank you for your order.','We’ve received your order. Here are your delivery and payment details.','order_confirmation'),
     ('order_shipped','First Milk — your order has shipped','Order shipped','Your order is on its way.','Your order has been dispatched. Follow its progress in My Orders.','order_confirmation'),
-    ('order_out_for_delivery','First Milk — out for delivery','Out for delivery','Next stop: your doorstep.','Your order is out for delivery. Keep your delivery PIN ready.','order_confirmation'),
+    ('order_out_for_delivery','First Milk — out for delivery','Out for delivery','Your delivery is on its way.','Your order is out for delivery. Keep your delivery PIN ready.','order_confirmation'),
     ('order_cancelled','First Milk — order cancelled','Order cancelled','Your order has been cancelled.','Your order is cancelled. Review the order details below.','order_confirmation'),
     ('cash_receipt','First Milk — accounts received your cash','Cash received by accounts','Your cash handover is recorded.','Accounts has confirmed receipt of your cash. Your driver balance has been updated.','payment_receipt'),
     ('order_delivered','First Milk — order delivered','Order delivered','Delivered. Thank you!','Your driver has confirmed delivery using your delivery PIN and proof of delivery.','delivery_confirmation'),
@@ -209,6 +240,78 @@ def _details(details: Iterable[tuple[object, object]]) -> list[tuple[str, str]]:
     return result
 
 
+def _detail_row(label: str, value: str) -> str:
+    """Leave IDs, long addresses and descriptions the entire line in narrow inboxes."""
+    reference = label in {"Order", "Subscription", "Receipt", "Private invitation code"}
+    prominent = label in {"Total", "Amount received", "Delivery PIN"}
+    long_row = (reference or len(label) > 13 or len(value) > 20
+                or label in {"Delivery address", "Items", "Invited email", "Received by"})
+    if label == "Payment":
+        value = {"cod due": "Cash on delivery", "cod collected": "Cash collected",
+                 "paid": "Paid", "pending": "Pending"}.get(value, value)
+    if label == "Items":
+        value = re.sub(r"(^|, )([0-9]+)x ", r"\1\2 × ", value)
+    key = _paragraph(label)
+    display = _paragraph(value)
+    weight = "700 18px/25px" if prominent else "600 15px/22px"
+    colour = _LIME if prominent else _PEARL
+    line = f"border-top:1px solid {_DARK_LINE};"
+    caption = f"font:14px/22px Arial,sans-serif;color:{_SOFT};{_WRAP}"
+    number = f"font:{weight} Arial,sans-serif;color:{colour};{_WRAP}"
+    if long_row:
+        if reference:
+            number = f"font:700 14px/21px 'Courier New',monospace;color:{_PEARL};{_WRAP}"
+        return (
+            f'<tr><td colspan="2" style="{line}padding:10px 0;">'
+            f'<p class="detail-label" style="margin:0 0 3px;{caption}">{key}</p>'
+            f'<p class="detail-value" dir="auto" style="margin:0;{number}">{display}</p></td></tr>'
+        )
+    return (
+        f'<tr><td class="detail-label" width="38%" valign="top" style="{line}padding:10px 6px 10px 0;{caption}">{key}</td>'
+        f'<td class="detail-value" valign="top" align="right" style="{line}padding:10px 0;{number}">{display}</td></tr>'
+    )
+
+
+def _summary(title: str, rows: list[tuple[str, str]], code: str, extra: str) -> str:
+    entries = "".join(_detail_row(label, value) for label, value in rows)
+    details = (f'<table {_TABLE} style="width:100%;table-layout:fixed;border-collapse:collapse;">'
+               f'{entries}</table>') if entries else ""
+    verification = ""
+    if code:
+        verification = (
+            f'<p style="margin:0 0 8px;font:700 36px/44px Courier New,monospace;letter-spacing:0;user-select:all;-webkit-user-select:all;white-space:nowrap;color:{_PEARL};" dir="ltr" aria-label="Verification code">{_escape(code)}</p>'
+            f'<p style="margin:0 0 8px;font:15px/22px Arial,sans-serif;color:{_PEARL};">Expires in <strong>5 minutes</strong>. Use this code once. Never share it with anyone.</p>'
+            f'<p style="margin:0 0 16px;font:14px/21px Arial,sans-serif;color:{_SOFT};">Tap the code above your keyboard, or copy the six digits and choose <strong>Paste code</strong> in the portal.</p>'
+        )
+    if not (verification or details or extra):
+        return ""
+    return f'''<table {_TABLE} style="width:100%;table-layout:fixed;margin-top:20px;">
+<tr><td class="summary-pad" bgcolor="{_MIDNIGHT}" style="background-color:{_MIDNIGHT};padding:20px 18px 14px;border-radius:16px;">
+<p style="margin:0 0 12px;color:{_LIME};font:700 12px/18px Arial,sans-serif;letter-spacing:1.3px;">{_escape(title.upper())}</p>
+{verification}{details}{extra}</td></tr></table>'''
+
+
+def _button(action: str | None, label: str) -> str:
+    if not action:
+        return ""
+    return f'''<table {_TABLE} style="width:100%;table-layout:fixed;margin-top:20px;">
+<tr><td align="center" bgcolor="{_LIME}" style="background-color:{_LIME};border-radius:14px;mso-padding-alt:15px 18px;">
+<a href="{_escape(action)}" style="display:block;padding:15px 18px;border-radius:14px;background-color:{_LIME};color:{_DEEP};font:700 16px/22px Arial,sans-serif;text-decoration:none;text-align:center;mso-padding-alt:0;">{_escape(label)}</a>
+</td></tr></table>'''
+
+
+def _promotion(title: str, description: str, url: str, image: str) -> str:
+    art = (f'<img src="{_escape(image)}" alt="{_escape(title)}" width="480" style="display:block;width:100%;max-width:480px;height:auto;border:0;border-radius:10px;margin:0 0 12px;">'
+           if image else "")
+    return f'''<table {_TABLE} style="width:100%;table-layout:fixed;margin-top:24px;">
+<tr><td class="ad-pad" bgcolor="{_PEARL}" style="background-color:{_PEARL};border-radius:14px;padding:20px;{_WRAP}">
+<p class="secondary" style="margin:0 0 10px;color:{_MUTED};font:700 11px/17px Arial,sans-serif;letter-spacing:1.2px;">FROM FIRST MILK VENTURE</p>
+{art}<h2 class="heading" style="margin:0 0 8px;color:{_MIDNIGHT};font:700 21px/27px Georgia,serif;">{_escape(title)}</h2>
+<p class="secondary" style="margin:0 0 12px;color:{_MUTED};font:15px/23px Arial,sans-serif;">{_paragraph(description)}</p>
+<a class="accent" href="{_escape(url)}" style="display:inline-block;color:{_MIDNIGHT};font:700 15px/24px Arial,sans-serif;text-decoration:underline;">Discover First Milk →</a>
+</td></tr></table>'''
+
+
 def build_email(
     kind: str,
     *,
@@ -245,7 +348,7 @@ def build_email(
     if is_otp and (not isinstance(code, str) or re.fullmatch(r"[0-9]{6}", code) is None):
         raise ValueError("code must contain exactly six ASCII digits")
     rows = _details(details)
-    rows.insert(0, ("Purpose", content.get("purpose", content["eyebrow"].title())))
+    purpose = content.get("purpose", content["eyebrow"].title())
     if kind == "offer":
         if not all(isinstance(value, str) and value.strip() for value in (offer_title, offer_description, offer_terms)):
             raise ValueError("offer requires a title, description and terms")
@@ -257,49 +360,19 @@ def build_email(
     title = offer_title if kind == "offer" else content["title"]
     intro = offer_description if kind == "offer" else content["intro"]
     greeting = "Hello " + _value(name).strip() + "," if _value(name).strip() else "Hello,"
-    accent, tint = content["accent"], content["tint"]
-
-    detail_html = "".join(
-        '<tr><td class="detail-label" width="42%" valign="top" style="padding:10px 12px 10px 0;border-bottom:1px solid #D4E4D9;font:14px/21px Arial,sans-serif;color:' + _MUTED + ';overflow-wrap:anywhere;">'
-        + _paragraph(label) + '</td><td valign="top" style="padding:10px 0;border-bottom:1px solid #D4E4D9;font:600 14px/21px Arial,sans-serif;color:' + _INK + ';overflow-wrap:anywhere;word-break:break-word;">'
-        + _paragraph(value) + '</td></tr>'
-        for label, value in rows
-    )
-    details_block = (
-        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">' + detail_html + '</table>'
-        if rows else ""
-    )
-    code_block = ""
-    if is_otp:
-        code_block = (
-            '<p style="margin:12px 0 8px;font:700 36px/48px Courier New,monospace;letter-spacing:0;user-select:all;-webkit-user-select:all;white-space:nowrap;color:' + _NAVY + ';" dir="ltr" aria-label="Verification code">' + _escape(code) + '</p>'
-            '<p style="margin:0 0 12px;font:14px/22px Arial,sans-serif;color:' + _INK + ';">Tap the suggested code above your keyboard, or copy these six digits and choose Paste code on the portal. Suggestions depend on your mail app and device settings.</p>'
-            '<p style="margin:0;font:14px/22px Arial,sans-serif;color:' + _MUTED + ';">Expires in <strong>5 minutes</strong>. Use this code once. Never share it with anyone.</p>'
-        )
+    # The purpose is already in the visible eyebrow. Retain it in plain text.
+    extra = ""
+    if kind == "welcome" and not rows:
+        extra = f'<p style="margin:0;font:15px/23px Arial,sans-serif;color:{_PEARL};">Explore the catalog and choose a delivery schedule that suits you.</p>'
+    if kind == "offer":
+        extra = (f'<p style="margin:8px 0 6px;font:700 12px/18px Arial,sans-serif;color:{_LIME};letter-spacing:1px;">TERMS &amp; ELIGIBILITY</p>'
+                 f'<p style="margin:0;font:15px/23px Arial,sans-serif;color:{_PEARL};{_WRAP}">{_paragraph(offer_terms)}</p>')
+    panel = _summary(content["panel_title"], rows, code if is_otp else "", extra)
     message_block = (
-        '<p style="margin:20px 0 0;font:16px/26px Arial,sans-serif;color:' + _INK + ';overflow-wrap:anywhere;">' + _paragraph(message) + '</p>'
+        f'<p class="heading" style="margin:18px 0 0;font:15px/24px Arial,sans-serif;color:{_MIDNIGHT};{_WRAP}">{_paragraph(message)}</p>'
         if _value(message).strip() else ""
     )
-    panel = ""
-    if is_otp or rows or kind in ("welcome", "offer"):
-        extra = ""
-        if kind == "welcome" and not rows:
-            extra = '<p style="margin:10px 0 0;font:15px/24px Arial,sans-serif;color:' + _INK + ';">Explore the catalog. Review delivery options. Keep your account details up to date.</p>'
-        if kind == "offer":
-            extra = '<p style="margin:12px 0 0;font:700 12px/18px Arial,sans-serif;letter-spacing:1px;color:' + _INK + ';">TERMS &amp; ELIGIBILITY</p><p style="margin:6px 0 0;font:14px/22px Arial,sans-serif;color:' + _MUTED + ';overflow-wrap:anywhere;">' + _paragraph(offer_terms) + '</p>'
-        panel = (
-            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="' + tint + '" style="width:100%;background-color:' + tint + ';border-left:4px solid ' + accent + ';border-radius:10px;margin-top:24px;"><tr><td style="padding:20px;">'
-            '<p style="margin:0;font:700 12px/19px Arial,sans-serif;letter-spacing:1px;color:' + _INK + ';">' + _escape(content["panel_title"].upper()) + '</p>'
-            + code_block + details_block + extra + '</td></tr></table>'
-        )
-    button = ""
-    if action:
-        label = content["cta"] or "Open First Milk"
-        button = (
-            '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:26px;"><tr><td align="center" bgcolor="' + _EMERALD + '" style="background-color:' + _EMERALD + ';border-radius:7px;mso-padding-alt:14px 24px;">'
-            '<a href="' + _escape(action) + '" style="display:inline-block;padding:14px 24px;border:1px solid ' + _EMERALD + ';border-radius:7px;color:#FFFFFF;font:700 15px/22px Arial,sans-serif;text-align:center;text-decoration:none;mso-padding-alt:0;">' + _escape(label) + '</a>'
-            '</td></tr></table>'
-        )
+    button = _button(action, content["cta"] or "Open First Milk")
     safety_note = (
         "If you did not request this code, you can ignore this email. Your password will not change unless you complete the reset."
         if kind == "password_reset" else
@@ -310,51 +383,59 @@ def build_email(
         "Need help? Open your First Milk portal to contact support."
     )
     unsubscribe_block = (
-        '<p style="margin:12px 0 0;font:12px/20px Arial,sans-serif;color:#D5E6DF;"><a href="' + _escape(unsubscribe) + '" style="color:#FFFFFF;text-decoration:underline;">Unsubscribe from promotional emails</a></p>'
+        '<p style="margin:12px 0 0;font:12px/20px Arial,sans-serif;color:' + _SOFT + ';"><a href="' + _escape(unsubscribe) + '" style="color:' + _LIME + ';text-decoration:underline;">Unsubscribe from promotional emails</a></p>'
         if unsubscribe else ""
     )
     ad = company_ad or {}
-    ad_title = _value(ad.get('title') or 'Fresh essentials. Every day with FMV.')
-    ad_description = _value(ad.get('description') or 'Explore First Milk Venture for milk, ghee, curd and butter. Shop your favourites or plan a fresh daily routine.')
+    ad_title = _value(ad.get('title') or 'Fresh essentials, delivered.')
+    ad_description = _value(ad.get('description') or 'Choose milk, ghee, curd or butter for your next delivery, or set up a regular order.')
     ad_url = _url(ad.get('action_url') or 'https://www.firstmilkventure.com/', 'company ad link')
     ad_image = _url(ad['image_url'], 'company ad image') if ad.get('image_url') else ''
-    ad_block = ('<table role="presentation" width="100%" style="margin-top:26px;background:#E8F4EC;border-radius:12px"><tr><td style="padding:20px;">'
-                + '<p style="font:700 11px Arial;color:#08784E;letter-spacing:1px;">FROM FIRST MILK VENTURE</p>'
-                + ('<img src="'+_escape(ad_image)+'" alt="'+_escape(ad_title)+'" width="480" style="width:100%;max-width:480px;height:auto;border-radius:8px;">' if ad_image else '')
-                + '<h2 style="font:700 20px/28px Arial;color:#112F38;">'+_escape(ad_title)+'</h2>'
-                + '<p style="font:14px/22px Arial;color:#536C68;">'+_paragraph(ad_description)+'</p>'
-                + '<a href="'+_escape(ad_url)+'" style="font:700 14px Arial;color:#08784E;">Discover First Milk →</a></td></tr></table>')
+    ad_block = _promotion(ad_title, ad_description, ad_url, ad_image)
     preheader = (code + ' is your First Milk ' + content.get('purpose','verification').lower() + ' code. Expires in 5 minutes.') if is_otp else content['preheader']
+    # Gmail mobile uses the explicit meta opt-out to avoid reversing the navy
+    # panels. Mail clients supporting CSS dark mode can opt into the dark sheet.
     html_body = f'''<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>{_escape(content["subject"])}</title>
-<style>@media only screen and (max-width:620px){{.email-shell{{width:100%!important;max-width:100%!important}}.outer-pad{{padding:12px 8px!important}}.content-pad{{padding:26px 22px!important}}.email-title{{font-size:29px!important;line-height:36px!important}}}}</style></head>
-<body bgcolor="{_CREAM}" style="margin:0;padding:0;background-color:{_CREAM};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:{_CREAM};mso-hide:all;">{_escape(preheader)}</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="{_CREAM}" style="width:100%;background-color:{_CREAM};border-collapse:collapse;"><tr><td class="outer-pad" align="center" style="padding:32px 12px;">
-<table class="email-shell" role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:100%;border-collapse:collapse;">
-<tr><td bgcolor="{_NAVY}" style="padding:24px 30px;background-color:{_NAVY};border-radius:16px 16px 0 0;border-bottom:4px solid {_GOLD};">
-<img src="https://customer.firstmilkventure.com/assets/brand/fmv-icon.png" width="64" height="64" alt="First Milk Venture official logo" style="display:block;width:64px;height:64px;max-width:64px;margin:0 0 12px;padding:4px;background-color:#FFFFFF;border-radius:12px;outline:0;">
-<p style="margin:0;font:700 22px/28px Arial,sans-serif;letter-spacing:1px;color:#FFFFFF;">FIRST MILK<span style="color:{_GOLD};">.</span></p><p style="margin:5px 0 0;font:11px/18px Arial,sans-serif;letter-spacing:2px;color:#D5E6DF;">VENTURE &nbsp; / &nbsp; FRESH EVERYDAY</p></td></tr>
-<tr><td class="content-pad" bgcolor="#FFFFFF" style="padding:34px 32px;background-color:#FFFFFF;">
-<p style="margin:0 0 12px;font:700 11px/18px Arial,sans-serif;letter-spacing:1.5px;color:{_EMERALD};">{_escape(content["eyebrow"])}</p>
-<h1 class="email-title" style="margin:0 0 22px;font:700 34px/41px Georgia,serif;color:{_NAVY};">{_escape(title)}</h1>
-<p style="margin:0 0 10px;font:600 16px/25px Arial,sans-serif;color:{_INK};">{_escape(greeting)}</p>
-<p style="margin:0;font:16px/26px Arial,sans-serif;color:{_MUTED};">{_paragraph(intro)}</p>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="x-apple-disable-message-reformatting">
+<title>{_escape(content["subject"])}</title>
+<style>{_CUSTOM_CSS}</style><style>{_DARK_CSS}</style>
+</head>
+<body class="canvas" bgcolor="{_PEARL}" style="margin:0;padding:0;background-color:{_PEARL};font-family:Arial,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:{_PEARL};mso-hide:all;">{_escape(preheader)}</div>
+<table {_TABLE} class="canvas" bgcolor="{_PEARL}" style="width:100%;background-color:{_PEARL};table-layout:fixed;"><tr><td class="outer-pad" align="center" style="padding:24px 8px;">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table {_TABLE} class="email-shell" style="width:100%;max-width:600px;table-layout:fixed;">
+<tr><td class="brand-pad" bgcolor="{_MIDNIGHT}" style="background-color:{_MIDNIGHT};padding:22px 22px;border-radius:20px 20px 0 0;border-bottom:4px solid {_LIME};">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
+<td valign="middle" style="padding:0 14px 0 0;">
+<img class="brand-icon" src="https://customer.firstmilkventure.com/assets/brand/fmv-icon.png" width="64" height="64" alt="First Milk Venture official logo" style="display:block;width:64px;height:64px;border:0;background-color:{_PEARL};border-radius:14px;color:{_MIDNIGHT};font-size:10px;"></td>
+<td valign="middle"><p class="brand-name" style="margin:0;font:700 25px/30px Arial,sans-serif;letter-spacing:-0.5px;color:{_PEARL};">First Milk<span style="color:{_LIME};">.</span></p>
+<p style="margin:3px 0 0;font:700 11px/16px Arial,sans-serif;letter-spacing:3px;color:{_SOFT};">VENTURE</p></td>
+</tr></table></td></tr>
+<tr><td class="content-pad" bgcolor="{_PAPER}" style="background-color:{_PAPER};padding:30px 22px;{_WRAP}">
+<p class="accent" style="margin:0 0 9px;font:700 12px/18px Arial,sans-serif;letter-spacing:1.4px;color:{_MIDNIGHT};">{_escape(content["eyebrow"])}</p>
+<h1 class="heading email-title" style="margin:0 0 18px;font:700 34px/40px Georgia,serif;color:{_MIDNIGHT};letter-spacing:-0.6px;">{_escape(title)}</h1>
+<p class="heading" style="margin:0 0 6px;font:700 16px/24px Arial,sans-serif;color:{_MIDNIGHT};">{_escape(greeting)}</p>
+<p class="secondary" style="margin:0;font:16px/25px Arial,sans-serif;color:{_MUTED};">{_paragraph(intro)}</p>
 {panel}{message_block}{button}{ad_block}
-<p style="margin:26px 0 0;padding-top:20px;border-top:1px solid #E1EAE3;font:13px/21px Arial,sans-serif;color:{_MUTED};">{_escape(safety_note)}</p>
+<p class="secondary rule" style="margin:22px 0 0;padding-top:17px;border-top:1px solid {_LINE};font:14px/21px Arial,sans-serif;color:{_MUTED};">{_escape(safety_note)}</p>
 </td></tr>
-<tr><td bgcolor="{_NAVY}" style="padding:23px 30px;background-color:{_NAVY};border-radius:0 0 16px 16px;">
-<p style="margin:0;font:700 13px/21px Arial,sans-serif;color:#FFFFFF;">First Milk Venture</p><p style="margin:4px 0 0;font:12px/20px Arial,sans-serif;color:#D5E6DF;">Fresh essentials. Thoughtfully connected.</p>{unsubscribe_block}</td></tr>
-</table></td></tr></table></body></html>'''
-
+<tr><td class="footer-pad" bgcolor="{_DEEP}" style="padding:20px 22px;background-color:{_DEEP};border-radius:0 0 20px 20px;">
+<p style="margin:0;font:700 15px/22px Arial,sans-serif;color:{_PEARL};">First Milk Venture<span style="color:{_LIME};">.</span></p>{unsubscribe_block}</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>'''
     plain = ["FIRST MILK VENTURE", "", title, "", greeting, intro]
     if is_otp:
         plain = [code + " is your First Milk verification code.", ""] + plain
         plain += ["", content["panel_title"] + ": " + code,
                   "Expires in 5 minutes. Use this code once. Never share it with anyone.",
                   "Use the keyboard code suggestion, or copy the six digits and choose Paste code in the portal. Suggestions depend on your mail app and device settings."]
-    if rows:
-        plain += [""] + [f"{label}: {value}" for label, value in rows]
+    plain += ["", f"Purpose: {purpose}"]
+    plain += [f"{label}: {value}" for label, value in rows]
     if kind == "welcome" and not rows:
         plain += ["", "Explore the catalog. Review delivery options. Keep your account details up to date."]
     if kind == "offer":
