@@ -19,12 +19,15 @@ def client_data(kind,challenge,origin=ORIGIN):
     return json.dumps({'type':kind,'challenge':challenge,'origin':origin,'crossOrigin':False},separators=(',',':')).encode()
 
 def test_passkey_registration_login_verifies_signature_and_creates_cookie_session_without_otp(browser,monkeypatch):
+    assert browser.get('/auth/passkey/status').json()=={'enabled':True,'direct_session':True}
+    assert browser.get('/auth/passkey/account').status_code==401
     start=browser.post('/auth/signup',json={'email':'passkey@example.com','phone':'9876543210','password':'CorrectAccountPassword123!','full_name':'Test Buyer','address':'Kochi Kerala','portal':'customer'})
     assert start.status_code==200,start.text
     ch=start.json()['challenge_id'];otp_for(ch)
     session=browser.post('/auth/verify-otp',json={'challenge_id':ch,'otp':'123456'})
     assert session.status_code==200,session.text
     auth={'X-FMV-Session':session.json()['session_id']}
+    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':False,'can_enroll':True}
     reg=browser.post('/auth/passkey/register/options',headers=auth)
     assert reg.status_code==200,reg.text
     opts=reg.json()['options'];assert opts['authenticatorSelection']['userVerification']=='required'
@@ -53,11 +56,11 @@ def test_passkey_registration_login_verifies_signature_and_creates_cookie_sessio
     assert answer.json()['user']['email']=='passkey@example.com'
     auth={'X-FMV-Session':answer.json()['session_id']}
     assert browser.get('/products',headers=auth).status_code==200
-    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':True}
+    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':True,'can_enroll':False}
     assert browser.post('/auth/passkey/register/options',headers=auth).status_code==403
     assert browser.delete('/auth/passkey/all',headers=auth).status_code==200
     with sec.read_transaction(maintain=False) as s:assert not s['customer_passkeys']
-    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':False}
+    assert browser.get('/auth/passkey/account',headers=auth).json()=={'active':False,'can_enroll':False}
 
 def test_passkey_wrong_origin_and_disabled(browser,monkeypatch):
     assert browser.post('/auth/passkey/register/options').status_code==401
@@ -89,3 +92,16 @@ def test_authenticated_password_change_revokes_sessions_and_passkeys(browser):
     assert browser.post('/auth/signin',json={'identifier':'change@example.com','password':old,'portal':'customer'}).status_code==401
     result=browser.post('/auth/signin',json={'identifier':'change@example.com','password':new,'portal':'customer'})
     assert result.status_code==200 and result.json()['otp_required'] and 'session_id' not in result.json()
+
+
+def test_enrollment_window_rechecked_by_server(browser):
+    start = browser.post('/auth/signup', json=dict(email='fresh@example.com', phone='9876543210',
+                         password='CorrectAccountPassword123!', full_name='Test Buyer', address='Kochi Kerala', portal='customer'))
+    cid = start.json()['challenge_id']
+    login = browser.post('/auth/verify-otp', json=dict(challenge_id=cid, otp=otp_for(cid)))
+    sid = login.json()['session_id']
+    auth = {'X-FMV-Session': sid}
+    with sec.transaction() as state:
+        state['sessions'][sid]['expires'] -= 310
+    assert browser.get('/auth/passkey/account', headers=auth).json() == {'active':False, 'can_enroll':False}
+    assert browser.post('/auth/passkey/register/options', headers=auth).status_code == 403

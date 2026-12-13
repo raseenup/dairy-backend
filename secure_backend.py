@@ -413,6 +413,13 @@ class Checkout(BaseModel):
     payment_method: Literal['COD','Online','UPI / Online (INR)'] = 'COD'
     delivery_date: str = ''
 
+class Survey(BaseModel):
+    ticket_or_order_id: str
+    csat_score: int = Field(ge=1,le=5)
+    nps_score: int | None = Field(default=None,ge=0,le=10)
+    checkout_rating: bool = False
+    comments: str | None = ''
+
 class StockUpdate(BaseModel):
     stock_quantity: int = Field(strict=True,ge=0,le=10000000)
     price: Optional[float] = Field(default=None,ge=0,le=1000000,allow_inf_nan=False)
@@ -1109,8 +1116,8 @@ def customer_portal_dispatch(s,u,r,d):
         if col=='notifications':rows=[n for n in rows if n.get('portal','customer')=='customer']
         return {key:rows}
     if p=='/portal/auth/2fa':
-        require(d.get('enabled') is True,'Email OTP remains required for every sign-in.',400)
-        return {'message':'Email OTP is required for every sign-in.','enabled':True}
+        require(d.get('enabled') is True,'Email OTP remains required for password sign-in.',400)
+        return {'message':'Email OTP is required for password sign-in.','enabled':True}
     if p=='/portal/company-profile':
         if m=='PATCH':
             require(d.get('preferred_currency','INR')=='INR','Transactions use INR.')
@@ -1190,7 +1197,17 @@ def customer_portal_dispatch(s,u,r,d):
             if n.get('portal','customer')=='customer':n['read']=True
         return {'message':'Notifications marked read.'}
     if p=='/portal/surveys':
-        require(1<=d['csat_score']<=5 and 0<=d['nps_score']<=10,'Invalid survey score.')
+        # A checkout rating is a separate question. Never infer an NPS value from stars.
+        if d.get('checkout_rating'):
+            order=owned(s,'orders',d['ticket_or_order_id'],u)
+            require(order['payment_method']=='COD' or order['payment_status']=='paid','Complete payment before rating this order.',409)
+            d['comments']=clean_text(d.get('comments'),1000)
+            previous=next((item for item in mine(s,'surveys',u)
+                           if item.get('checkout_rating') and item['ticket_or_order_id']==order['id']),None)
+            if previous:
+                return {'survey':previous,'message':'Rating already saved.'}
+        else:
+            require(d.get('nps_score') is not None,'Choose a recommendation score.',422)
         item=dict(d,id=uid('SURVEY'),owner=u['email'],created_at=now());s['surveys'][item['id']]=item;audit(s,u['email'],'SURVEY_SUBMITTED',item['id']);return {'survey':item,'message':'Feedback saved.'}
     if p=='/portal/enterprise/system-status':
         return {'erp_crm_integrations':[{'key':key,'connector':name,'status':'not_configured','last_sync':None,'entities':'Requires integration setup'} for key,name in [('sap','SAP'),('dynamics','Microsoft Dynamics'),('salesforce','Salesforce'),('quickbooks','QuickBooks')]],
@@ -1308,7 +1325,7 @@ def install(app, legacy):
         endpoint.__signature__=inspect.Signature(parameters)
         app.add_api_route(path,endpoint,methods=methods,tags=tags or ['Secure Operations'])
     overrides={'/auth/signup':Signup,'/auth/signin':Signin,'/auth/request-otp':OTPRequest,'/auth/verify-otp':OTPVerify,
-        '/orders/checkout':Checkout,'/admin/products/{product_id}/stock':StockUpdate}
+        '/orders/checkout':Checkout,'/admin/products/{product_id}/stock':StockUpdate,'/portal/surveys':Survey}
     seen=set()
     for route in original_routes:
         model=overrides.get(route.path)

@@ -15,6 +15,7 @@ from webauthn.helpers.structs import AuthenticatorSelectionCriteria, Authenticat
 ORIGIN='https://customer.firstmilkventure.com'
 RP_ID='customer.firstmilkventure.com'
 TTL=120
+ENROLLMENT_WINDOW=300
 def enabled():
     return os.getenv('FMV_CUSTOMER_PASSKEYS','').lower()=='true'
 def b64(raw):
@@ -28,11 +29,13 @@ def valid_request(request):
     c.require(request.headers.get('origin')==ORIGIN and request.headers.get('x-fmv-portal')=='customer','Use the secure customer website.',403)
     ip=request.client.host if request.client else 'unknown'
     c.rate_limit('passkey:'+ip,30,300)
-def fresh(s,request,require_otp=False):
+def can_enroll(session):
+    return (session.get('auth_method','otp')=='otp' and
+            session['expires']-time.time()>=c.SESSION_SECONDS-ENROLLMENT_WINDOW)
+
+def fresh(s,request):
     u,sid=c.actor(s,request,'customer')
-    c.require(s['sessions'][sid]['expires']-time.time()>=c.SESSION_SECONDS-300,'Sign in again with email verification before managing passkeys.',403)
-    if require_otp:
-        c.require(s['sessions'][sid].get('auth_method','otp')=='otp','Sign out and sign in with your password and email OTP to enable Face ID.',403)
+    c.require(can_enroll(s['sessions'][sid]),'Sign in again with your password and email code to enable Face ID.',403)
     return u,sid
 def credentials(s):
     return s.setdefault('customer_passkeys',{})
@@ -66,18 +69,21 @@ class ChangePassword(BaseModel):
 def install_passkeys(app):
     @app.get('/auth/passkey/status')
     def status(request:Request):
-        return {'enabled':enabled() and request.headers.get('origin')==ORIGIN and request.headers.get('x-fmv-portal')=='customer'}
+        if enabled() and request.headers.get('origin')==ORIGIN and request.headers.get('x-fmv-portal')=='customer':
+            return {'enabled':True,'direct_session':True}
+        return {'enabled':False}
     @app.get('/auth/passkey/account')
     def account_status(request:Request):
         valid_request(request)
         with c.read_transaction(maintain=False) as s:
-            u,_=c.actor(s,request,'customer')
-            return {'active':any(v['owner']==u['id'] and v['version']==u.get('token_version',0) for v in credentials(s).values())}
+            u,sid=c.actor(s,request,'customer')
+            active=any(v['owner']==u['id'] and v['version']==u.get('token_version',0) for v in credentials(s).values())
+            return {'active':active,'can_enroll':can_enroll(s['sessions'][sid])}
     @app.post('/auth/passkey/register/options')
     def registration_options(request:Request):
         valid_request(request)
         with c.transaction() as s:
-            u,sid=fresh(s,request,require_otp=True)
+            u,sid=fresh(s,request)
             existing=[v for v in credentials(s).values() if v['owner']==u['id'] and v['version']==u.get('token_version',0)]
             c.require(len(existing)<5,'Remove an old passkey before adding another.',409)
             opts=generate_registration_options(rp_id=RP_ID,rp_name='First Milk Venture',user_id=handle(u),user_name=u['email'],user_display_name=u['full_name'],timeout=60000,
@@ -88,7 +94,7 @@ def install_passkeys(app):
     def registration_finish(request:Request,body:Finish):
         valid_request(request)
         with c.transaction() as s:
-            u,sid=fresh(s,request,require_otp=True)
+            u,sid=fresh(s,request)
             ch=consume(s,body.challenge_id,'register',owner=u['id'],sid=sid,version=u.get('token_version',0))
         # Single-use challenge is committed before checking untrusted credentials.
         try:
@@ -97,7 +103,7 @@ def install_passkeys(app):
             raise HTTPException(400,'Passkey verification failed. Try again.')
         cid=b64(verified.credential_id)
         with c.transaction() as s:
-            u,sid=fresh(s,request,require_otp=True)
+            u,sid=fresh(s,request)
             c.require(u['id']==ch['owner'] and sid==ch['sid'] and u.get('token_version',0)==ch['version'],'Account changed. Try again.',409)
             store=credentials(s)
             c.require(cid not in store,'This passkey is already registered.',409)
