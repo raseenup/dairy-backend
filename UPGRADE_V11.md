@@ -179,7 +179,8 @@ OTP emails now start their plain-text body with the contiguous six-digit code,
 show a selectable unspaced HTML code and retain purpose-specific subjects.
 The portal uses `autocomplete="one-time-code"` and accepts pasted grouped digits.
 Automatic email-to-keyboard suggestions depend on the device/mail app; manual
-copy/paste remains supported. Codes are not placed in email subjects.
+copy/paste remains supported. Customer verification subjects now begin with
+the six-digit code. Staff subjects continue to omit it.
 
 Visible portals check authenticated revision status every 1.5 seconds, pause
 while hidden, refresh on resume and retry/back off after failures. Main reads

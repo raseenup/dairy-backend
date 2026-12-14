@@ -361,7 +361,10 @@ def send_code(email, code, purpose='signin', portal='customer', name='', promoti
     api_key = os.getenv('RESEND_API_KEY', '')
     require(bool(api_key), 'Email delivery is not configured. The administrator must set RESEND_API_KEY.', 503)
     kind = {'signup':'signup_verification','signin':'signin_verification','reset':'password_reset'}.get(purpose,'verification')
-    content = build_email(kind, code=code, name=name, details=[('Portal', portal.title())], company_ad=promotion)
+    content = build_email(
+        kind, code=code, name=name, details=[('Portal', portal.title())],
+        company_ad=promotion, include_code_in_subject=(portal == 'customer'),
+    )
     try:
         r = httpx.post(
             'https://api.resend.com/emails',

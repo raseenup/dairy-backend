@@ -68,7 +68,15 @@ _DARK_CSS = f"""
 }}
 """
 
-# Subjects deliberately contain no OTPs or caller-supplied header text.
+# Only approved authentication templates can include a validated six-digit
+# code in the subject. Never interpolate names, ad copy or other user input.
+_OTP_PURPOSES = {
+    "verification": "verification",
+    "signup_verification": "sign-up",
+    "signin_verification": "sign-in",
+    "password_reset": "password reset",
+}
+
 _COPY = {
     "verification": {
         "subject": "Your First Milk verification code",
@@ -317,6 +325,7 @@ def build_email(
     *,
     name: str = "",
     code: str = "",
+    include_code_in_subject: bool = False,
     details: Iterable[tuple[object, object]] = (),
     message: str = "",
     action_url: str | None = None,
@@ -331,6 +340,8 @@ def build_email(
     Verification and password-reset codes must be six ASCII digits issued by the
     caller's existing authentication flow; this renderer neither generates nor
     validates codes against a database. Its displayed expiry is five minutes.
+    The customer authentication sender opts in to code-first subjects. Other
+    callers retain the fixed subjects, including staff verification emails.
 
     details is a sequence of label/value pairs, for example
     (("Order", "FMV-123"), ("Total", "INR 120.00")). All supplied content is
@@ -344,7 +355,7 @@ def build_email(
     if kind not in _COPY:
         raise ValueError("Unknown email kind. Choose one of: " + ", ".join(KINDS))
     content = _COPY[kind]
-    is_otp = kind in ("verification", "password_reset", "signup_verification", "signin_verification")
+    is_otp = kind in _OTP_PURPOSES
     if is_otp and (not isinstance(code, str) or re.fullmatch(r"[0-9]{6}", code) is None):
         raise ValueError("code must contain exactly six ASCII digits")
     rows = _details(details)
@@ -392,7 +403,12 @@ def build_email(
     ad_url = _url(ad.get('action_url') or 'https://www.firstmilkventure.com/', 'company ad link')
     ad_image = _url(ad['image_url'], 'company ad image') if ad.get('image_url') else ''
     ad_block = _promotion(ad_title, ad_description, ad_url, ad_image)
-    preheader = (code + ' is your First Milk ' + content.get('purpose','verification').lower() + ' code. Expires in 5 minutes.') if is_otp else content['preheader']
+    subject, preheader = content["subject"], content["preheader"]
+    if is_otp:
+        code_line = f"{code} is your First Milk {_OTP_PURPOSES[kind]} code"
+        preheader = f"{code_line}. Expires in 5 minutes."
+        if include_code_in_subject:
+            subject = code_line
     # Gmail mobile uses the explicit meta opt-out to avoid reversing the navy
     # panels. Mail clients supporting CSS dark mode can opt into the dark sheet.
     html_body = f'''<!DOCTYPE html>
@@ -448,4 +464,4 @@ def build_email(
     plain += ["", "FROM FIRST MILK VENTURE", ad_title, ad_description, "Discover First Milk: " + ad_url]
     if unsubscribe:
         plain += ["Unsubscribe from promotional emails: " + unsubscribe]
-    return {"subject": content["subject"], "html": html_body, "text": "\n".join(plain)}
+    return {"subject": subject, "html": html_body, "text": "\n".join(plain)}

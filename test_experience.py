@@ -71,15 +71,32 @@ def test_purpose_specific_auth_mail_and_default_company_ad(monkeypatch):
     monkeypatch.setenv('RESEND_API_KEY','isolated-fake-key')
     monkeypatch.setattr(sec,'send_code',REAL_SEND_CODE)
     monkeypatch.setattr(sec.httpx,'post',lambda *args,**kwargs: (sent.append(kwargs['json']) or httpx.Response(200,json={'id':'fake'})))
-    assert verify(signup()).status_code==200
-    assert 'sign-up' in sent[-1]['subject'] and 'Purpose: Sign up' in sent[-1]['text']
+    response=signup()
+    assert response.status_code==200
+    code=sent[-1]['subject'].split()[0]
+    assert sent[-1]['subject']==f'{code} is your First Milk sign-up code'
+    assert 'Purpose: Sign up' in sent[-1]['text']
     assert 'FROM FIRST MILK VENTURE' in sent[-1]['text']
-    assert '123456' not in sent[-1]['subject']
+    assert client.post('/auth/verify-otp',json={'challenge_id':response.json()['challenge_id'],'otp':code}).status_code==200
     assert client.post('/auth/signin',json={'identifier':'buyer@example.com','password':PASSWORD}).status_code==200
     assert 'sign-in' in sent[-1]['subject'] and 'Purpose: Sign in' in sent[-1]['text']
     assert client.post('/auth/password-reset/request',json={'email':'buyer@example.com'}).status_code==200
     assert 'password reset' in sent[-1]['subject'] and 'Purpose: Password Reset' in sent[-1]['text']
+    for mail in sent:
+        digits=mail['subject'].split()[0]
+        assert len(digits)==6 and digits.isascii() and digits.isdecimal()
+        assert mail['text'].startswith(digits+' ') and f'>{digits}</p>' in mail['html']
     assert all('FROM FIRST MILK VENTURE' in m['html'] for m in sent)
+
+
+def test_code_subject_is_limited_to_customer_authentication(monkeypatch):
+    sent=[]
+    monkeypatch.setenv('RESEND_API_KEY','isolated-fake-key')
+    monkeypatch.setattr(sec.httpx,'post',lambda *args,**kwargs: (sent.append(kwargs['json']) or httpx.Response(200)))
+    for portal in ('customer','admin','driver'):
+        REAL_SEND_CODE('example@example.com','001258','signin',portal)
+        assert sent[-1]['text'].startswith('001258 ')
+        assert ('001258' in sent[-1]['subject']) == (portal=='customer')
 
 
 def test_order_events_queue_once_and_send_after_committed_order(monkeypatch):

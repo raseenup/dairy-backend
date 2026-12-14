@@ -81,8 +81,10 @@ Email codes remain six contiguous, selectable digits. The preheader and plain
 text start with the code; emails explain the purpose and expiry. Sign-up, sign-in
 and the new password-reset dialog use a single `autocomplete="one-time-code"`
 field. Paste code reads the clipboard only on an explicit tap; normal paste and
-grouped-code paste work without clipboard access. No code is placed in the subject
-or URL, and no email app or keyboard suggestion is controlled by the portal.
+grouped-code paste work without clipboard access. Customer sign-up, sign-in
+and password-reset subjects start with the same six digits shown in the body.
+Codes may be visible in inbox lists and notification previews. Staff subjects
+and links continue to omit the code.
 
 See Apple's [HTML AutoFill guidance](https://developer.apple.com/documentation/security/enabling-password-autofill-on-an-html-input-element).
 Actual suggestions depend on the device, mail app, browser and settings.

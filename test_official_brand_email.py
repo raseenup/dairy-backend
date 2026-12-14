@@ -22,6 +22,20 @@ def test_fmv_identity_in_delivery_or_finance_email():
     assert '64px' in html
 
 
+def test_customer_code_subject_preserves_zeros_and_rejects_header_input():
+    import pytest
+    for kind,purpose in [('verification','verification'),('signup_verification','sign-up'),
+                         ('signin_verification','sign-in'),('password_reset','password reset')]:
+        mail=build_email(kind,code='001258',name='Untrusted\r\nSubject: other',include_code_in_subject=True)
+        assert mail['subject']==f'001258 is your First Milk {purpose} code'
+        assert mail['text'].startswith('001258 ') and '>001258</p>' in mail['html']
+        assert '001258' not in build_email(kind,code='987654',include_code_in_subject=True)['subject']
+        for invalid in ('12345','1234567','１２３４５６','123456\r\nBcc: test@example.com'):
+            with pytest.raises(ValueError):
+                build_email(kind,code=invalid,include_code_in_subject=True)
+    assert build_email('order_placed',code='001258',include_code_in_subject=True)['subject']==build_email('order_placed')['subject']
+
+
 def test_every_message_keeps_the_portal_palette_without_a_stylesheet():
     import re
     from email_templates import KINDS
